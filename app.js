@@ -10,7 +10,12 @@
     years: "岁岁年年",
     keeper: "生日祝福",
   };
-  const collectAt = { fireworks: 7, years: 4.77 };
+  // Times inside the open cards, after the flip and before the card table returns.
+  const cardLoops = {
+    fireworks: { start: 1.18, end: 5.83 },
+    years: { start: 0.76, end: 4.77 },
+    keeper: { start: 0.9, end: 1.7 },
+  };
   const panels = new Map(
     Array.from(stage.querySelectorAll("[data-scene-panel]"), (panel) => [
       panel.dataset.scenePanel,
@@ -74,7 +79,7 @@
   let posterRequest = 0;
   let displayedVideo = null;
   const posterCache = new Map();
-  const cakeClips = new Map();
+  const cachedClips = new Map();
 
   function announce(text) {
     if (announcement) announcement.textContent = text;
@@ -163,7 +168,7 @@
     return name + (quality === "lite" ? "-lite" : "") + ".mp4";
   }
 
-  async function fetchCakePieces(clip, signal) {
+  async function fetchClipPieces(clip, signal) {
     const pieceSize = 128 * 1024;
     const readPiece = async index => {
       const start = index * pieceSize;
@@ -172,7 +177,7 @@
       });
       const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get("Content-Range") || "");
       if (response.status !== 206 || !range || Number(range[1]) !== start) {
-        throw new Error("Could not load a piece of cake animation");
+        throw new Error("Could not load a piece of the animation");
       }
       const buffer = await response.arrayBuffer();
       if (buffer.byteLength !== Number(range[2]) - start + 1) throw new Error("Incomplete animation data");
@@ -184,25 +189,25 @@
     return new Blob([first.buffer, ...remaining.map(piece => piece.buffer)], { type: "video/mp4" });
   }
 
-  function cacheCakeClip(clip) {
-    const cached = cakeClips.get(clip);
+  function cacheClip(clip) {
+    const cached = cachedClips.get(clip);
     if (cached) return cached;
     const entry = { url: "" };
-    cakeClips.set(clip, entry);
+    cachedClips.set(clip, entry);
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 24000);
     const whole = fetch(mediaUrl(clip), { signal: controller.signal }).then(response => {
-      if (!response.ok) throw new Error("Could not load cake animation");
+      if (!response.ok) throw new Error("Could not load animation");
       return response.blob();
     });
     let piecesTimer;
     const sources = [whole];
     if (clip.endsWith("-lite.mp4")) {
       sources.push(new Promise(resolve => { piecesTimer = window.setTimeout(resolve, 2200); })
-        .then(() => fetchCakePieces(clip, controller.signal)));
+        .then(() => fetchClipPieces(clip, controller.signal)));
     }
     entry.ready = Promise.any(sources).then(blob => { entry.url = URL.createObjectURL(blob); }).catch(() => {
-      cakeClips.delete(clip);
+      cachedClips.delete(clip);
     }).finally(() => {
       window.clearTimeout(timeout);
       window.clearTimeout(piecesTimer);
@@ -215,8 +220,8 @@
     if (!name || !standbyVideo || standbyVideo === displayedVideo || document.hidden ||
         navigator.connection?.saveData) return;
     const clip = clipFile(name, defaultQuality());
-    if (name === "finale" || name === "finale-loop") {
-      cacheCakeClip(clip);
+    if (cardLoops[name] || name === "finale" || name === "finale-loop") {
+      cacheClip(clip);
       return;
     }
     if (stageVideo.dataset.clip === clip || standbyVideo.dataset.clip === clip) return;
@@ -244,48 +249,47 @@
   }
 
   function playMedia(name, options = {}, {
-    reload = false, quality = defaultQuality(), startAt = 0, collecting = false,
+    reload = false, quality = defaultQuality(), startAt = 0,
   } = {}) {
     if (!stageVideo) return;
     stopMedia(true);
     const clip = clipFile(options.clip ?? name, quality);
-    const cakeClip = name === "finale" ? cacheCakeClip(clip) : null;
-    const video = chooseVideo(clip, reload, cakeClip?.url);
+    const loopRange = cardLoops[name];
+    const bufferedClip = loopRange || name === "finale" ? cacheClip(clip) : null;
+    const video = chooseVideo(clip, reload, bufferedClip?.url);
     let startupTimer;
     let hintTimer;
     let frameId;
-    let held = false;
     let shown = false;
-    const pauseAt = options.collectAt;
     const hasVideoFrames = typeof video.requestVideoFrameCallback === "function";
-    const request = { dispose, retry, showStill, collect };
+    const request = { dispose, retry, showStill };
     activeMedia = request;
 
-    cakeClip?.ready.then(() => {
-      if (!shown || startupTimer !== undefined) useBufferedCake();
+    bufferedClip?.ready.then(() => {
+      if (!shown || startupTimer !== undefined) useBufferedClip();
     });
 
     // A complete local copy also works when a connection stalls on byte-range requests.
-    function useBufferedCake() {
-      if (activeMedia !== request || !cakeClip?.url || video.src === cakeClip.url) return false;
+    function useBufferedClip() {
+      if (activeMedia !== request || !bufferedClip?.url || video.src === bufferedClip.url) return false;
       playMedia(name, options, { quality, startAt: video.currentTime });
       return true;
     }
 
     function retry() {
-      playMedia(name, options, { reload: true, quality, startAt: video.currentTime, collecting });
+      playMedia(name, options, { reload: true, quality, startAt: video.currentTime });
     }
 
     function showStill() {
       if (activeMedia !== request) return;
       stopMedia(true);
       setPoster(name, true);
-      if (!pauseAt || collecting) options.onEnd?.();
+      options.onEnd?.();
     }
 
     function tryLowerQuality() {
       if (quality === "lite" || activeMedia !== request) return false;
-      playMedia(name, options, { quality: "lite", startAt: video.currentTime, collecting });
+      playMedia(name, options, { quality: "lite", startAt: video.currentTime });
       return true;
     }
 
@@ -313,11 +317,10 @@
       stage.dataset.media = "video";
       stage.dataset.quality = quality;
       const time = frame?.mediaTime ?? video.currentTime;
-      if (pauseAt && !collecting && time >= pauseAt) {
-        video.pause();
-        held = true;
-        prepare(options.next);
-      } else if (pauseAt && !collecting) queueFrame();
+      if (loopRange) {
+        if (time >= loopRange.end) video.currentTime = loopRange.start;
+        queueFrame();
+      }
     }
 
     function playing() {
@@ -325,7 +328,7 @@
       clearWait();
       if (mediaHelp) mediaHelp.hidden = true;
       if (shown) stage.dataset.media = "video";
-      if (!shown || (pauseAt && !collecting)) queueFrame();
+      if (!shown || loopRange) queueFrame();
       progress();
     }
 
@@ -340,15 +343,15 @@
     }
 
     function waiting() {
-      if (activeMedia !== request || startupTimer !== undefined || (held && !collecting)) return;
-      if (useBufferedCake()) return;
+      if (activeMedia !== request || startupTimer !== undefined) return;
+      if (useBufferedClip()) return;
       hintTimer = window.setTimeout(() => {
         if (activeMedia === request) stage.dataset.media = "pending";
       }, 320);
       startupTimer = window.setTimeout(() => {
         startupTimer = undefined;
         if (!tryLowerQuality()) offerRetry("动画缓冲时间较长");
-      }, quality === "lite" ? (cakeClip ? 16000 : 7500) : (cakeClip ? 5000 : 3900));
+      }, quality === "lite" ? (bufferedClip ? 16000 : 7500) : (bufferedClip ? 5000 : 3900));
     }
 
     function progress() {
@@ -364,25 +367,12 @@
       if (activeMedia !== request) return;
       clearWait();
       prepare(options.next);
-      if (pauseAt && !collecting) {
-        held = true;
+      if (loopRange) {
+        video.currentTime = loopRange.start;
+        video.play().catch(failed);
       } else {
         options.onEnd?.();
       }
-    }
-
-    function collect() {
-      if (!pauseAt || activeMedia !== request || !held || collecting) return false;
-      const buffered = video.buffered;
-      if (!video.ended && (!buffered.length || buffered.end(buffered.length - 1) < video.duration - 0.06)) return false;
-      collecting = true;
-      if (video.ended) {
-        options.onEnd();
-      } else {
-        waiting();
-        video.play().catch(failed);
-      }
-      return true;
     }
 
     function failed() {
@@ -562,15 +552,8 @@
       updateCollection();
       showScene(name, { animated: true });
       preloadPoster(openedCards.size === 3 ? "finale-poster.webp" : "board-" + openedCards.size + ".webp");
-      const collect = panels.get(name).querySelector("[data-return]");
-      if (collect) collect.disabled = false;
-      const pauseAt = collectAt[name];
       if (name === "keeper") prepare("finale");
-      playMedia(name, {
-        next: nextCard() || "finale",
-        collectAt: pauseAt,
-        onEnd: pauseAt ? () => returnToBoard(name) : undefined,
-      });
+      playMedia(name, { next: nextCard() || "finale" });
     });
   }
 
@@ -590,10 +573,6 @@
         return;
       }
       if (!cardScenes.includes(scene)) return;
-      if (activeMedia?.collect()) {
-        button.disabled = true;
-        return;
-      }
       returnToBoard(scene);
     });
   }

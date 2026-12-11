@@ -170,23 +170,51 @@
 
   async function fetchClipPieces(clip, signal) {
     const pieceSize = 128 * 1024;
-    const readPiece = async index => {
+    async function downloadPiece(index, attempt = 0) {
       const start = index * pieceSize;
-      const response = await fetch(`${mediaUrl(clip)}&part=${index}`, {
-        headers: { Range: `bytes=${start}-${start + pieceSize - 1}` }, signal,
-      });
-      const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get("Content-Range") || "");
-      if (response.status !== 206 || !range || Number(range[1]) !== start) {
-        throw new Error("Could not load a piece of the animation");
+      const retry = attempt ? `&retry=${attempt}` : "";
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+      const timeout = window.setTimeout(abort, 5500);
+      try {
+        const response = await fetch(`${mediaUrl(clip)}&part=${index}${retry}`, {
+          headers: { Range: `bytes=${start}-${start + pieceSize - 1}` }, signal: controller.signal,
+        });
+        const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get("Content-Range") || "");
+        if (response.status !== 206 || !range || Number(range[1]) !== start) {
+          throw new Error("Could not load a piece of the animation");
+        }
+        const buffer = await response.arrayBuffer();
+        if (buffer.byteLength !== Number(range[2]) - start + 1) throw new Error("Incomplete animation data");
+        return { buffer, total: Number(range[3]) };
+      } finally {
+        window.clearTimeout(timeout);
+        signal.removeEventListener("abort", abort);
       }
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength !== Number(range[2]) - start + 1) throw new Error("Incomplete animation data");
-      return { buffer, total: Number(range[3]) };
-    };
+    }
+
+    async function readPiece(index) {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await downloadPiece(index, attempt);
+        } catch (error) {
+          if (signal.aborted || attempt === 2) throw error;
+          await new Promise(resolve => window.setTimeout(resolve, 200 * (attempt + 1)));
+        }
+      }
+    }
+
     const first = await readPiece(0);
-    const remaining = await Promise.all(Array.from({ length: Math.ceil(first.total / pieceSize) - 1 },
-      (_, index) => readPiece(index + 1)));
-    return new Blob([first.buffer, ...remaining.map(piece => piece.buffer)], { type: "video/mp4" });
+    const pieceCount = Math.ceil(first.total / pieceSize);
+    const pieces = [first.buffer];
+    for (let index = 1; index < pieceCount; index += 3) {
+      const batch = await Promise.all(Array.from({ length: Math.min(3, pieceCount - index) },
+        (_, offset) => readPiece(index + offset)));
+      pieces.push(...batch.map(piece => piece.buffer));
+    }
+    return new Blob(pieces, { type: "video/mp4" });
   }
 
   function cacheClip(clip) {

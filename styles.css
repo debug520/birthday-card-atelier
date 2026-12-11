@@ -158,10 +158,57 @@ video::-webkit-media-controls { display: none !important; }
 }
 .hotspot:focus-visible { outline-offset: 0; }
 .pack-hotspot { top: 23%; left: 39.5%; width: 21.5%; height: 60%; }
-.card-hitbox { top: 63%; width: 11.8%; height: 35.4%; }
-.fireworks-card { left: 32.2%; }
-.years-card { left: 44.4%; }
-.keeper-card { left: 56.2%; }
+.card-hitbox {
+  top: 63%;
+  left: calc(var(--card-x) * 1%);
+  width: 11.8%;
+  height: 35.4%;
+}
+.fireworks-card { --card-x: 32.2; --card-light: #b985ff; --idle-period: 1.85s; --idle-phase: -.31s; }
+.years-card { --card-x: 44.4; --card-light: #ffc477; --idle-period: 2.12s; --idle-phase: -1.04s; }
+.keeper-card { --card-x: 56.2; --card-light: #7cf7eb; --idle-period: 2.28s; --idle-phase: -1.68s; }
+
+/* Move a feathered patch of the current card artwork, leaving its tap area fixed. */
+#stage[data-scene="board"][data-media="poster"]:where(:has(#stage-poster[src*="/board-"])) .card-hitbox::before,
+#stage[data-scene="board"][data-media="poster"]:where(:has(#stage-poster[src*="/board-"])) .card-hitbox::after {
+  content: "";
+  position: absolute;
+  inset: -.65cqw -.75cqw -.5cqw;
+  pointer-events: none;
+}
+#stage[data-scene="board"][data-media="poster"]:where(:has(#stage-poster[src*="/board-"])) .card-hitbox::before {
+  background-image: var(--scene-art);
+  background-repeat: no-repeat;
+  background-size: 100cqw auto;
+  background-position: calc(.75cqw - var(--card-x) * 1cqw) calc(.65cqw - 63cqw * 512 / 1040);
+  mask-image: radial-gradient(ellipse 71% 69%, #000 48%, transparent 98%);
+  animation: card-idle-motion var(--idle-period) var(--idle-phase) infinite;
+}
+#stage[data-scene="board"][data-media="poster"]:where(:has(#stage-poster[src*="/board-"])) .card-hitbox::after {
+  background:
+    radial-gradient(circle at 21% 14%, #fff7e8 0, transparent 1.4px),
+    radial-gradient(circle at 76% 28%, #fff7e8 0, transparent 1.2px),
+    radial-gradient(circle at 83% 72%, #fff7e8 0, transparent 1.5px),
+    radial-gradient(circle at 18% 77%, #fff7e8 0, transparent 1.2px),
+    radial-gradient(ellipse at 50% 60%, var(--card-light), transparent 72%);
+  mask-image: radial-gradient(ellipse 78% 73%, #000 40%, transparent 99%);
+  mix-blend-mode: screen;
+  animation: card-idle-light var(--idle-period) var(--idle-phase) infinite;
+}
+@keyframes card-idle-motion {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0); }
+  22% { transform: translate3d(-.23cqw, -.16cqw, 0) rotate(-1.1deg); }
+  40% { transform: translate3d(.19cqw, -.25cqw, 0) rotate(1.05deg); }
+  56% { transform: translate3d(-.11cqw, -.1cqw, 0) rotate(-.65deg); }
+  74% { transform: translate3d(.15cqw, .05cqw, 0) rotate(.6deg); }
+}
+@keyframes card-idle-light {
+  0%, 100% { opacity: .09; transform: scale(.97); }
+  24% { opacity: .24; transform: scale(1); }
+  40% { opacity: .43; transform: scale(1.06); }
+  59% { opacity: .16; transform: scale(.98); }
+  73% { opacity: .27; transform: scale(1.02); }
+}
 .collect-hitbox { inset: 0; border-radius: 0; }
 .collect-hitbox:focus-visible { outline-offset: -4px; }
 .candle-hitbox { top: 31%; left: 34%; width: 31%; height: 68%; }
@@ -258,5 +305,10 @@ video::-webkit-media-controls { display: none !important; }
   margin-inline: auto;
 }
 @media (prefers-reduced-motion: reduce) {
+  #stage[data-scene="board"][data-media="poster"] .card-hitbox::before,
+  #stage[data-scene="board"][data-media="poster"] .card-hitbox::after {
+    animation: none;
+  }
+  #stage[data-scene="board"][data-media="poster"] .card-hitbox::after { opacity: .18; }
   .icon-tool { transition: none; }
 }

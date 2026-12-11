@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100b13">
+  <meta name="description" content="撕开生日限定卡包，翻开三张心意卡，许下一个生日愿望。">
+  <title>生日限定卡包</title>
+  <link rel="preload" href="./assets/pack-poster.webp?v=10" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="./styles.css?v=10">
+  <script src="./effects.js?v=6" defer></script>
+  <script src="./app.js?v=10" defer></script>
+</head>
+<body>
+  <div class="player">
+    <header class="toolbar" aria-label="播放设置">
+      <div class="tools" role="group" aria-label="声音和显示">
+        <button class="tool icon-tool" id="sound-toggle" type="button" aria-label="开启声音" title="开启声音" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.9 9h3.6L12 5.5v13l-4.5-3.5H3.9z"/>
+            <path class="icon-off" d="m16 10 4 4m0-4-4 4"/>
+            <path class="icon-on" d="M15.4 9a4.2 4.2 0 0 1 0 6m2.6-8a7.1 7.1 0 0 1 0 10"/>
+          </svg>
+        </button>
+        <button class="tool icon-tool" id="fullscreen-toggle" type="button" aria-label="进入全屏" title="进入全屏" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+            <path class="icon-off" d="M4.5 9.5v-5h5m5 0h5v5m0 5v5h-5m-5 0h-5v-5"/>
+            <path class="icon-on" d="M4.5 9.5h5v-5m5 0v5h5m0 5h-5v5m-5 0v-5h-5"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="stage" data-scene="pack" data-wish="false" aria-label="生日卡包的互动舞台">
+      <div class="stage-window">
+        <div class="scenery scenery-left" aria-hidden="true"></div>
+        <div class="screen">
+        <img id="stage-poster" class="screen-media" src="./assets/pack-poster.webp?v=10" width="1040" height="512" fetchpriority="high" alt="">
+        <video id="stage-video" class="screen-media" preload="metadata" playsinline muted aria-hidden="true" hidden></video>
+        <canvas id="effects-canvas" aria-hidden="true"></canvas>
+
+        <section class="scene" data-scene-panel="pack">
+          <div class="title-plate">
+            <p class="title-eyebrow" lang="en">Birthday · Limited Edition</p>
+            <h1 data-scene-focus>生日限定卡包</h1>
+            <p class="title-note">全世界只有 <strong>1</strong> 包 · 隐藏款出货率 <strong>0.01%</strong></p>
+          </div>
+          <button class="hotspot pack-hotspot" id="open-pack" type="button" aria-label="沿虚线撕开生日卡包">
+            <span class="art-prompt pack-prompt" aria-hidden="true">沿着虚线，撕开它</span>
+          </button>
+        </section>
+
+        <section class="scene" data-scene-panel="board" hidden>
+          <div class="title-plate">
+            <p class="title-eyebrow" lang="en">Birthday · Limited Edition</p>
+            <h2 id="board-title">翻开三张心意卡</h2>
+            <p class="title-note">生日限定卡包</p>
+          </div>
+          <p class="art-prompt board-prompt" id="board-prompt" aria-hidden="true">轻点紫色卡片，翻开第一张</p>
+          <button class="hotspot card-hitbox fireworks-card" type="button" data-card="fireworks" aria-label="翻开紫色烟花卡">
+            <span class="sr-only">紫色烟花卡</span>
+          </button>
+          <button class="hotspot card-hitbox years-card" type="button" data-card="years" aria-label="翻开金色陪伴卡">
+            <span class="sr-only">金色陪伴卡</span>
+          </button>
+          <button class="hotspot card-hitbox keeper-card" type="button" data-card="keeper" aria-label="翻开隐藏生日卡">
+            <span class="sr-only">隐藏生日卡</span>
+          </button>
+          <button class="scene-button final-button" id="to-finale" type="button" hidden>点亮生日蛋糕</button>
+        </section>
+
+        <section class="scene" data-scene-panel="fireworks" hidden>
+          <h2 class="sr-only" data-scene-focus>今晚的烟花，只为你一个人放</h2>
+          <button class="hotspot collect-hitbox" type="button" data-return aria-label="收好烟花卡">
+            <span class="sr-only">收好烟花卡</span>
+          </button>
+        </section>
+
+        <section class="scene" data-scene-panel="years" hidden>
+          <h2 class="sr-only" data-scene-focus>以后的每一个生日，都陪你过</h2>
+          <span class="sr-only" id="year-value" aria-hidden="true">2026</span>
+          <button class="hotspot collect-hitbox" type="button" data-return aria-label="收好陪伴卡">
+            <span class="sr-only">收好陪伴卡</span>
+          </button>
+        </section>
+
+        <section class="scene" data-scene-panel="keeper" hidden>
+          <h2 class="sr-only" data-scene-focus>今天，全世界最重要的人是你</h2>
+          <button class="hotspot collect-hitbox" type="button" data-return aria-label="打开隐藏卡的生日蛋糕">
+            <span class="sr-only">打开生日蛋糕</span>
+          </button>
+        </section>
+
+        <section class="scene" data-scene-panel="finale" hidden>
+          <h2 class="sr-only" data-scene-focus>亲爱的小宝，生日快乐</h2>
+          <button class="hotspot candle-hitbox" type="button" data-blow aria-label="许个愿，吹灭生日蜡烛">
+            <span class="sr-only">吹灭蜡烛</span>
+          </button>
+          <p class="wish-status" id="wish-status" role="status"></p>
+        </section>
+        <div class="media-help" id="media-help" hidden>
+          <p id="media-error-text">动画暂时无法播放</p>
+          <button class="tool" id="media-retry" type="button">重试</button>
+          <button class="tool" id="media-still" type="button">先看卡片</button>
+        </div>
+        </div>
+        <div class="scenery scenery-right" aria-hidden="true"></div>
+      </div>
+
+      <p class="scene-verse" id="scene-verse" hidden></p>
+
+      <footer class="controls">
+        <span class="media-pending" role="status">动画加载中…</span>
+        <div class="hints">
+          <span data-hint="pack">轻点卡包，沿虚线撕开它</span>
+          <span data-hint="board" class="hint-first">轻点紫色卡片，翻开第一张</span>
+          <span data-hint="board" class="hint-second">轻点金色卡片，翻开第二张</span>
+          <span data-hint="board" class="hint-third">轻点问号卡片，揭晓隐藏卡</span>
+          <span data-hint="wish">生日快乐</span>
+        </div>
+        <div class="player-actions">
+          <span class="collection" id="collection-count" aria-label="已收集卡片">0 / 3</span>
+          <button class="tool next-scene" id="next-scene" type="button" hidden></button>
+          <button class="tool restart" type="button" data-restart>重新拆包</button>
+        </div>
+      </footer>
+      <ol class="sr-only" aria-label="互动进度">
+        <li data-progress="pack">拆卡包</li><li data-progress="board">翻卡片</li><li data-progress="finale">生日蛋糕</li>
+      </ol>
+      <p class="sr-only" id="stage-announcement" aria-live="polite"></p>
+      <noscript><p class="no-script">请在浏览器中启用 JavaScript 后拆开卡包。</p></noscript>
+    </main>
+  </div>
+</body>
+</html>

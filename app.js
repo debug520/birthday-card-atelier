@@ -219,8 +219,7 @@
       if (activeMedia !== request) return;
       stopMedia(true);
       setPoster(name, true);
-      if (pauseAt && !collecting) options.onHold();
-      else options.onEnd?.();
+      if (!pauseAt || collecting) options.onEnd?.();
     }
 
     function tryLowerQuality() {
@@ -256,7 +255,6 @@
       if (pauseAt && !collecting && time >= pauseAt) {
         video.pause();
         held = true;
-        options.onHold();
         prepare(options.next);
       } else if (pauseAt && !collecting) queueFrame();
     }
@@ -306,15 +304,15 @@
       prepare(options.next);
       if (pauseAt && !collecting) {
         held = true;
-        options.onHold();
       } else {
         options.onEnd?.();
       }
     }
 
     function collect() {
-      if (!pauseAt || activeMedia !== request) return false;
-      if (!held || collecting) return true;
+      if (!pauseAt || activeMedia !== request || !held || collecting) return false;
+      const buffered = video.buffered;
+      if (!video.ended && (!buffered.length || buffered.end(buffered.length - 1) < video.duration - 0.06)) return false;
       collecting = true;
       if (video.ended) {
         options.onEnd();
@@ -502,14 +500,12 @@
       showScene(name, { animated: true });
       preloadPoster(openedCards.size === 3 ? "finale-poster.webp" : "board-" + openedCards.size + ".webp");
       const collect = panels.get(name).querySelector("[data-return]");
-      if (collect) collect.disabled = true;
+      if (collect) collect.disabled = false;
       const pauseAt = collectAt[name];
-      const unlockCollect = () => { if (collect) collect.disabled = false; };
       playMedia(name, {
         next: nextCard() || "finale",
         collectAt: pauseAt,
-        onHold: unlockCollect,
-        onEnd: pauseAt ? () => returnToBoard(name) : unlockCollect,
+        onEnd: pauseAt ? () => returnToBoard(name) : undefined,
       });
     });
   }

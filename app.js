@@ -163,19 +163,51 @@
     return name + (quality === "lite" ? "-lite" : "") + ".mp4";
   }
 
+  async function fetchCakePieces(clip, signal) {
+    const pieceSize = 128 * 1024;
+    const readPiece = async index => {
+      const start = index * pieceSize;
+      const response = await fetch(`${mediaUrl(clip)}&part=${index}`, {
+        headers: { Range: `bytes=${start}-${start + pieceSize - 1}` }, signal,
+      });
+      const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get("Content-Range") || "");
+      if (response.status !== 206 || !range || Number(range[1]) !== start) {
+        throw new Error("Could not load a piece of cake animation");
+      }
+      const buffer = await response.arrayBuffer();
+      if (buffer.byteLength !== Number(range[2]) - start + 1) throw new Error("Incomplete animation data");
+      return { buffer, total: Number(range[3]) };
+    };
+    const first = await readPiece(0);
+    const remaining = await Promise.all(Array.from({ length: Math.ceil(first.total / pieceSize) - 1 },
+      (_, index) => readPiece(index + 1)));
+    return new Blob([first.buffer, ...remaining.map(piece => piece.buffer)], { type: "video/mp4" });
+  }
+
   function cacheCakeClip(clip) {
     const cached = cakeClips.get(clip);
     if (cached) return cached;
     const entry = { url: "" };
     cakeClips.set(clip, entry);
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 16000);
-    entry.ready = fetch(mediaUrl(clip), { signal: controller.signal }).then(response => {
+    const timeout = window.setTimeout(() => controller.abort(), 24000);
+    const whole = fetch(mediaUrl(clip), { signal: controller.signal }).then(response => {
       if (!response.ok) throw new Error("Could not load cake animation");
       return response.blob();
-    }).then(blob => { entry.url = URL.createObjectURL(blob); }).catch(() => {
+    });
+    let piecesTimer;
+    const sources = [whole];
+    if (clip.endsWith("-lite.mp4")) {
+      sources.push(new Promise(resolve => { piecesTimer = window.setTimeout(resolve, 2200); })
+        .then(() => fetchCakePieces(clip, controller.signal)));
+    }
+    entry.ready = Promise.any(sources).then(blob => { entry.url = URL.createObjectURL(blob); }).catch(() => {
       cakeClips.delete(clip);
-    }).finally(() => window.clearTimeout(timeout));
+    }).finally(() => {
+      window.clearTimeout(timeout);
+      window.clearTimeout(piecesTimer);
+      controller.abort();
+    });
     return entry;
   }
 
@@ -316,7 +348,7 @@
       startupTimer = window.setTimeout(() => {
         startupTimer = undefined;
         if (!tryLowerQuality()) offerRetry("动画缓冲时间较长");
-      }, quality === "lite" ? 7500 : (cakeClip ? 6500 : 3900));
+      }, quality === "lite" ? (cakeClip ? 16000 : 7500) : (cakeClip ? 5000 : 3900));
     }
 
     function progress() {
@@ -544,6 +576,10 @@
 
   function returnToBoard(name) {
     const message = "已打开" + cardLabels[name] + "，目前收集 " + openedCards.size + " 张卡片。";
+    if (scene === "finale") {
+      stage.dataset.wish = "false";
+      if (canvas) canvas.hidden = true;
+    }
     showScene("board", { returnCard: name, message });
   }
 

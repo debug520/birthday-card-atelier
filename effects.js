@@ -31,7 +31,6 @@
     finale: SHOWS.finale,
   };
   const NOTES = {
-    toggle: [523.25, 783.99],
     open: [391.99, 523.25, 659.25, 783.99],
     card: [587.33, 783.99],
     wish: [440, 587.33, 659.25, 880],
@@ -98,7 +97,6 @@
         if (audio.state === 'suspended' || audio.state === 'interrupted') await audio.resume();
         if (destroyed || !enabled) return;
         setGain();
-        play('toggle');
       } catch (error) {
         // Audio remains optional when playback is unavailable or blocked.
       }

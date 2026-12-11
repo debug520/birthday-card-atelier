@@ -10,13 +10,7 @@
     years: "岁岁年年",
     keeper: "生日祝福",
   };
-  const verseAt = { fireworks: 3, years: 2.5, keeper: 0.9, finale: 3.8 };
   const collectAt = { fireworks: 7, years: 4.77 };
-  const boardPrompts = {
-    fireworks: "轻点紫色卡片，翻开第一张",
-    years: "轻点金色卡片，翻开第二张",
-    keeper: "轻点问号卡片，揭晓隐藏卡",
-  };
   const panels = new Map(
     Array.from(stage.querySelectorAll("[data-scene-panel]"), (panel) => [
       panel.dataset.scenePanel,
@@ -31,14 +25,13 @@
   );
   const openedCards = new Set();
   const openPack = document.querySelector("#open-pack");
+  const closePack = document.querySelector("#close-pack");
   const boardTitle = document.querySelector("#board-title");
-  const boardPrompt = document.querySelector("#board-prompt");
-  const verse = document.querySelector("#scene-verse");
-  const collectionCount = document.querySelector("#collection-count");
   const toFinale = document.querySelector("#to-finale");
   const wishButton = document.querySelector("[data-blow]");
   const wishStatus = document.querySelector("#wish-status");
   const soundToggle = document.querySelector("#sound-toggle");
+  const music = document.querySelector("#background-music");
   const fullscreenToggle = document.querySelector("#fullscreen-toggle");
   const announcement = document.querySelector("#stage-announcement");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -56,10 +49,8 @@
   const mediaHelp = document.querySelector("#media-help");
   const mediaErrorText = document.querySelector("#media-error-text");
   const stillButton = document.querySelector("#media-still");
-  const nextSceneButton = document.querySelector("#next-scene");
   let stagePoster = document.querySelector("#stage-poster");
-  const mediaUrl = (file) => "./assets/" + file +
-    (file.endsWith(".webp") || file.startsWith("keeper") ? "?v=10" : "?v=9");
+  const mediaUrl = (file) => "./assets/" + file + "?v=11";
   const firstWishStatus = wishStatus?.textContent ?? "";
   const hideWishStatusInitially = wishStatus?.hidden ?? true;
   const canvas = document.querySelector("#effects-canvas");
@@ -76,6 +67,8 @@
   let autoFullscreenAttempted = false;
   let scene = "pack";
   let soundEnabled = false;
+  let autoStartSound = true;
+  let musicPlay;
   let opening = false;
   let activeMedia = null;
   let posterRequest = 0;
@@ -131,17 +124,11 @@
         button.setAttribute("aria-disabled", "true");
       }
     }
-    if (collectionCount) {
-      collectionCount.textContent = `${openedCards.size} / ${cardScenes.length}`;
-    }
-    if (toFinale) toFinale.hidden = openedCards.size !== cardScenes.length;
-    if (boardPrompt) boardPrompt.textContent = boardPrompts[next] || "点亮生日蛋糕";
   }
 
-  function showVerse(name) {
-    if (!verse || scene !== name || !(name in verseAt)) return;
-    verse.textContent = sceneHeading(name)?.textContent?.trim() || "";
-    verse.hidden = !verse.textContent;
+  function updateSceneControls() {
+    if (closePack) closePack.hidden = scene === "pack";
+    if (toFinale) toFinale.hidden = scene !== "board" || openedCards.size !== cardScenes.length;
   }
 
   function hideVideo(video) {
@@ -152,10 +139,6 @@
   }
 
   function stopMedia(keepPicture = false) {
-    if (verse) {
-      verse.hidden = true;
-      verse.textContent = "";
-    }
     activeMedia?.dispose();
     activeMedia = null;
     if (mediaHelp) mediaHelp.hidden = true;
@@ -236,7 +219,6 @@
       if (activeMedia !== request) return;
       stopMedia(true);
       setPoster(name, true);
-      showVerse(name);
       if (pauseAt && !collecting) options.onHold();
       else options.onEnd?.();
     }
@@ -318,20 +300,14 @@
       }
     }
 
-    function timeupdate() {
-      if (!collecting && verse?.hidden && video.currentTime >= verseAt[name]) showVerse(name);
-    }
-
     function ended() {
       if (activeMedia !== request) return;
       clearWait();
       prepare(options.next);
       if (pauseAt && !collecting) {
         held = true;
-        showVerse(name);
         options.onHold();
       } else {
-        if (!collecting) showVerse(name);
         options.onEnd?.();
       }
     }
@@ -340,7 +316,6 @@
       if (!pauseAt || activeMedia !== request) return false;
       if (!held || collecting) return true;
       collecting = true;
-      if (verse) verse.hidden = true;
       if (video.ended) {
         options.onEnd();
       } else {
@@ -366,7 +341,6 @@
       video.removeEventListener("waiting", waiting);
       video.removeEventListener("progress", progress);
       video.removeEventListener("canplaythrough", progress);
-      video.removeEventListener("timeupdate", timeupdate);
       video.removeEventListener("ended", ended);
       video.removeEventListener("error", failed);
     }
@@ -375,25 +349,16 @@
     video.addEventListener("waiting", waiting);
     video.addEventListener("progress", progress);
     video.addEventListener("canplaythrough", progress);
-    if (name in verseAt) video.addEventListener("timeupdate", timeupdate);
     video.addEventListener("ended", ended);
     video.addEventListener("error", failed);
-    video.muted = !soundEnabled;
+    video.muted = true;
     video.playsInline = true;
     // Leave the matching poster in place until playback starts.
     video.removeAttribute("poster");
     video.hidden = false;
     if (startAt > 0) video.currentTime = startAt;
     waiting();
-    video.play().catch(error => {
-      if (activeMedia !== request) return;
-      if (error.name === "NotAllowedError" && !video.muted) {
-        soundEnabled = false;
-        syncSoundButton();
-        fx?.setSound(false);
-        video.play().catch(failed);
-      } else failed();
-    });
+    video.play().catch(failed);
   }
 
   retryButton?.addEventListener("click", () => activeMedia?.retry());
@@ -417,7 +382,7 @@
     const entry = { image, decoded: false, ready: null };
     if (image !== stagePoster) image.src = url;
     entry.ready = (async () => {
-      for (const source of [url, "./assets/" + file.replace(/\.webp$/, ".jpg") + "?v=6"]) {
+      for (const source of [url, mediaUrl(file.replace(/\.webp$/, ".jpg"))]) {
         if (image.getAttribute("src") !== source) image.src = source;
         if (await loaded()) {
           try {
@@ -465,9 +430,9 @@
     if (!panels.has(name)) return;
 
     stopMedia(true);
-    if (nextSceneButton) nextSceneButton.hidden = true;
     scene = name;
     stage.dataset.scene = name;
+    updateSceneControls();
     if (options.animated) preloadPoster(name + "-poster.webp");
     else setPoster(name, true);
     for (const [id, panel] of panels) panel.hidden = id !== name;
@@ -498,6 +463,10 @@
 
   openPack?.addEventListener("click", () => {
     if (scene !== "pack" || opening) return;
+    if (autoStartSound) {
+      autoStartSound = false;
+      setSound(true);
+    }
     const tryFullscreen = !autoFullscreenAttempted && nativeFullscreenAvailable()
       && !document.fullscreenElement && !root.classList.contains("viewport-windowed");
     autoFullscreenAttempted = true;
@@ -535,11 +504,12 @@
       const collect = panels.get(name).querySelector("[data-return]");
       if (collect) collect.disabled = true;
       const pauseAt = collectAt[name];
+      const unlockCollect = () => { if (collect) collect.disabled = false; };
       playMedia(name, {
         next: nextCard() || "finale",
         collectAt: pauseAt,
-        onHold: () => showNextAction(collect),
-        onEnd: pauseAt ? () => returnToBoard(name) : () => showNextAction(collect),
+        onHold: unlockCollect,
+        onEnd: pauseAt ? () => returnToBoard(name) : unlockCollect,
       });
     });
   }
@@ -553,34 +523,16 @@
     button.addEventListener("click", () => {
       if (!cardScenes.includes(scene)) return;
       if (activeMedia?.collect()) {
-        if (nextSceneButton) nextSceneButton.hidden = true;
         button.disabled = true;
-        return;
-      }
-      if (openedCards.size === cardScenes.length) {
-        enterFinale();
         return;
       }
       returnToBoard(scene);
     });
   }
 
-  function showNextAction(button) {
-    if (!button) return;
-    button.disabled = false;
-    if (!nextSceneButton) return;
-    nextSceneButton.textContent = button.getAttribute("aria-label");
-    nextSceneButton.hidden = false;
-  }
-
-  nextSceneButton?.addEventListener("click", () => {
-    const action = scene === "finale" ? wishButton : panels.get(scene)?.querySelector("[data-return]");
-    action?.click();
-  });
-
   function unlockWish() {
     if (wishButton && scene === "finale" && stage.dataset.wish !== "true") {
-      showNextAction(wishButton);
+      wishButton.disabled = false;
     }
   }
 
@@ -602,7 +554,6 @@
     if (scene !== "finale" || wishButton.disabled || stage.dataset.wish === "true") return;
     stage.dataset.wish = "true";
     wishButton.disabled = true;
-    if (nextSceneButton) nextSceneButton.hidden = true;
     stopMedia(true);
     setPoster("finale", true);
     const message = wishStatus?.dataset.complete ?? "愿望已经收到，生日快乐！";
@@ -634,12 +585,11 @@
     if (openPack) moveFocus(openPack);
   }
 
-  for (const button of stage.querySelectorAll("[data-restart]")) {
+  for (const button of document.querySelectorAll("[data-restart]")) {
     button.addEventListener("click", resetStory);
   }
 
   function syncSoundButton() {
-    if (stageVideo) stageVideo.muted = !soundEnabled;
     if (!soundToggle) return;
     soundToggle.setAttribute("aria-pressed", String(soundEnabled));
     const action = soundEnabled ? "关闭声音" : "开启声音";
@@ -648,10 +598,26 @@
 
   }
 
-  soundToggle?.addEventListener("click", () => {
-    soundEnabled = !soundEnabled;
+  function setSound(enabled) {
+    soundEnabled = enabled;
     syncSoundButton();
-    effects()?.setSound(soundEnabled);
+    if (!enabled) {
+      musicPlay = undefined;
+      music?.pause();
+      fx?.setSound(false);
+      return;
+    }
+    const request = music?.play();
+    musicPlay = request;
+    effects()?.setSound(true);
+    request?.catch(() => {
+      if (musicPlay === request) setSound(false);
+    });
+  }
+
+  soundToggle?.addEventListener("click", () => {
+    autoStartSound = false;
+    setSound(!soundEnabled);
   });
 
   function syncFullscreenButton() {
@@ -697,6 +663,7 @@
     if (persisted) return;
     cancelOpening();
     stopMedia();
+    music?.pause();
     fx?.destroy?.();
   });
 

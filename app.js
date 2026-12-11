@@ -50,7 +50,7 @@
   const mediaErrorText = document.querySelector("#media-error-text");
   const stillButton = document.querySelector("#media-still");
   let stagePoster = document.querySelector("#stage-poster");
-  const mediaUrl = (file) => "./assets/" + file + "?v=11";
+  const mediaUrl = (file) => "./assets/" + file + "?v=14";
   const firstWishStatus = wishStatus?.textContent ?? "";
   const hideWishStatusInitially = wishStatus?.hidden ?? true;
   const canvas = document.querySelector("#effects-canvas");
@@ -195,7 +195,7 @@
   } = {}) {
     if (!stageVideo) return;
     stopMedia(true);
-    const video = chooseVideo(clipFile(name, quality), reload);
+    const video = chooseVideo(clipFile(options.clip ?? name, quality), reload);
     let startupTimer;
     let hintTimer;
     let frameId;
@@ -345,6 +345,7 @@
     video.addEventListener("ended", ended);
     video.addEventListener("error", failed);
     video.muted = true;
+    video.loop = Boolean(options.loop);
     video.playsInline = true;
     // Leave the matching poster in place until playback starts.
     video.removeAttribute("poster");
@@ -512,6 +513,10 @@
 
   for (const button of stage.querySelectorAll("[data-return]")) {
     button.addEventListener("click", () => {
+      if (scene === "finale") {
+        returnToBoard("keeper");
+        return;
+      }
       if (!cardScenes.includes(scene)) return;
       if (activeMedia?.collect()) {
         button.disabled = true;
@@ -522,7 +527,7 @@
   }
 
   stage.addEventListener("click", (event) => {
-    if (scene === "keeper" && !event.target.closest("button")) returnToBoard("keeper");
+    if ((scene === "keeper" || scene === "finale") && !event.target.closest("button")) returnToBoard("keeper");
   });
 
   function unlockWish() {
@@ -533,11 +538,17 @@
 
   function enterFinale() {
     if (!panels.has("finale")) return;
+    stage.dataset.wish = "false";
+    if (canvas) canvas.hidden = true;
+    if (wishStatus) wishStatus.textContent = firstWishStatus;
     showScene("finale", { animated: true });
     if (wishButton) {
       wishButton.disabled = true;
     }
-    playMedia("finale", { onEnd: unlockWish });
+    playMedia("finale", { next: "finale-loop", onEnd: () => {
+      unlockWish();
+      playMedia("finale", { clip: "finale-loop", loop: true });
+    } });
   }
 
   openCake?.addEventListener("click", () => {
@@ -548,8 +559,6 @@
     if (scene !== "finale" || wishButton.disabled || stage.dataset.wish === "true") return;
     stage.dataset.wish = "true";
     wishButton.disabled = true;
-    stopMedia(true);
-    setPoster("finale", true);
     const message = wishStatus?.dataset.complete ?? "愿望已经收到，生日快乐！";
     if (wishStatus) {
       wishStatus.hidden = false;

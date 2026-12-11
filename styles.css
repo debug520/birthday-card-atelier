@@ -84,7 +84,7 @@ button[aria-disabled="true"], button:disabled { cursor: default; }
 }
 .tool:active { background: #694056; }
 #stage {
-  --scene-art: url("./assets/pack-poster.webp?v=11");
+  --scene-art: url("./assets/pack-poster.webp?v=14");
   position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);

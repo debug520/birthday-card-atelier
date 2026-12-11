@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#100b13">
   <meta name="description" content="撕开生日限定卡包，翻开三张心意卡，许下一个生日愿望。">
   <title>生日限定卡包</title>
-  <link rel="preload" href="./assets/pack-poster.webp?v=11" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="./styles.css?v=13">
+  <link rel="preload" href="./assets/pack-poster.webp?v=14" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="./styles.css?v=14">
   <script src="./effects.js?v=7" defer></script>
-  <script src="./app.js?v=13" defer></script>
+  <script src="./app.js?v=14" defer></script>
 </head>
 <body>
   <div class="player">
@@ -41,7 +41,7 @@
       <div class="stage-window">
         <div class="scenery scenery-left" aria-hidden="true"></div>
         <div class="screen">
-        <img id="stage-poster" class="screen-media" src="./assets/pack-poster.webp?v=11" width="1040" height="512" fetchpriority="high" alt="">
+        <img id="stage-poster" class="screen-media" src="./assets/pack-poster.webp?v=14" width="1040" height="512" fetchpriority="high" alt="">
         <video id="stage-video" class="screen-media" preload="metadata" playsinline muted aria-hidden="true" hidden></video>
         <canvas id="effects-canvas" aria-hidden="true"></canvas>
 
@@ -97,6 +97,7 @@
 
         <section class="scene" data-scene-panel="finale" hidden>
           <h2 class="sr-only" data-scene-focus>亲爱的小宝，生日快乐</h2>
+          <button class="hotspot collect-hitbox" type="button" data-return aria-label="收回生日蛋糕"></button>
           <button class="hotspot candle-hitbox" type="button" data-blow aria-label="许个愿，吹灭生日蜡烛">
             <span class="sr-only">吹灭蜡烛</span>
           </button>

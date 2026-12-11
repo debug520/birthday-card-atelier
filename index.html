@@ -7,21 +7,15 @@
   <meta name="description" content="撕开生日限定卡包，翻开三张心意卡，许下一个生日愿望。">
   <title>生日限定卡包</title>
   <link rel="preload" href="./assets/pack-poster.webp?v=11" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="./styles.css?v=12">
+  <link rel="stylesheet" href="./styles.css?v=13">
   <script src="./effects.js?v=7" defer></script>
-  <script src="./app.js?v=12" defer></script>
+  <script src="./app.js?v=13" defer></script>
 </head>
 <body>
   <div class="player">
     <audio id="background-music" src="./assets/background.m4a?v=11" preload="auto" loop hidden></audio>
     <header class="toolbar" aria-label="播放设置">
       <div class="tools" role="group" aria-label="声音和显示">
-        <button class="tool icon-tool" id="to-finale" type="button" aria-label="打开生日蛋糕" title="打开生日蛋糕" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 20h16v-7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2zm0-5c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2M12 11V8"/>
-            <path d="M12 3c1.3 1.5 1.5 2.3 1.5 3a1.5 1.5 0 0 1-3 0c0-.7.2-1.5 1.5-3Z"/>
-          </svg>
-        </button>
         <button class="tool icon-tool" id="close-pack" type="button" data-restart aria-label="合上生日卡包" title="合上生日卡包" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round">
             <path d="m6 6 12 12M18 6 6 18"/>
@@ -98,6 +92,7 @@
           <button class="hotspot collect-hitbox" type="button" data-return aria-label="收好隐藏生日卡">
             <span class="sr-only">收好隐藏生日卡</span>
           </button>
+          <button class="hotspot keeper-cake-hitbox" type="button" data-open-cake aria-label="打开生日蛋糕"></button>
         </section>
 
         <section class="scene" data-scene-panel="finale" hidden>

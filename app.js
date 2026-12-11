@@ -27,7 +27,7 @@
   const openPack = document.querySelector("#open-pack");
   const closePack = document.querySelector("#close-pack");
   const boardTitle = document.querySelector("#board-title");
-  const toFinale = document.querySelector("#to-finale");
+  const openCake = stage.querySelector("[data-open-cake]");
   const wishButton = document.querySelector("[data-blow]");
   const wishStatus = document.querySelector("#wish-status");
   const soundToggle = document.querySelector("#sound-toggle");
@@ -124,11 +124,6 @@
         button.setAttribute("aria-disabled", "true");
       }
     }
-  }
-
-  function updateSceneControls() {
-    if (closePack) closePack.hidden = scene === "pack";
-    if (toFinale) toFinale.hidden = scene !== "board" || openedCards.size !== cardScenes.length;
   }
 
   function hideVideo(video) {
@@ -430,7 +425,7 @@
     stopMedia(true);
     scene = name;
     stage.dataset.scene = name;
-    updateSceneControls();
+    if (closePack) closePack.hidden = name === "pack";
     if (options.animated) preloadPoster(name + "-poster.webp");
     else setPoster(name, true);
     for (const [id, panel] of panels) panel.hidden = id !== name;
@@ -526,6 +521,10 @@
     });
   }
 
+  stage.addEventListener("click", (event) => {
+    if (scene === "keeper" && !event.target.closest("button")) returnToBoard("keeper");
+  });
+
   function unlockWish() {
     if (wishButton && scene === "finale" && stage.dataset.wish !== "true") {
       wishButton.disabled = false;
@@ -541,9 +540,8 @@
     playMedia("finale", { onEnd: unlockWish });
   }
 
-  toFinale?.addEventListener("click", () => {
-    if (scene !== "board" || openedCards.size !== cardScenes.length) return;
-    enterFinale();
+  openCake?.addEventListener("click", () => {
+    if (scene === "keeper") enterFinale();
   });
 
   wishButton?.addEventListener("click", () => {

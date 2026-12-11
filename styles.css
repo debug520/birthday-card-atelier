@@ -211,6 +211,7 @@ video::-webkit-media-controls { display: none !important; }
 }
 .collect-hitbox { inset: 0; border-radius: 0; }
 .collect-hitbox:focus-visible { outline-offset: -4px; }
+.keeper-cake-hitbox { inset: 16% 36.4% 11.7% 36.6%; }
 .candle-hitbox { top: 31%; left: 34%; width: 31%; height: 68%; }
 
 /* Keep important words as live text; the photographic/animated art remains unchanged. */

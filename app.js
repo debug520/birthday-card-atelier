@@ -74,6 +74,7 @@
   let posterRequest = 0;
   let displayedVideo = null;
   const posterCache = new Map();
+  const cakeClips = new Map();
 
   function announce(text) {
     if (announcement) announcement.textContent = text;
@@ -162,17 +163,37 @@
     return name + (quality === "lite" ? "-lite" : "") + ".mp4";
   }
 
+  function cacheCakeClip(clip) {
+    const cached = cakeClips.get(clip);
+    if (cached) return cached;
+    const entry = { url: "" };
+    cakeClips.set(clip, entry);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 16000);
+    entry.ready = fetch(mediaUrl(clip), { signal: controller.signal }).then(response => {
+      if (!response.ok) throw new Error("Could not load cake animation");
+      return response.blob();
+    }).then(blob => { entry.url = URL.createObjectURL(blob); }).catch(() => {
+      cakeClips.delete(clip);
+    }).finally(() => window.clearTimeout(timeout));
+    return entry;
+  }
+
   function prepare(name) {
     if (!name || !standbyVideo || standbyVideo === displayedVideo || document.hidden ||
         navigator.connection?.saveData) return;
     const clip = clipFile(name, defaultQuality());
+    if (name === "finale" || name === "finale-loop") {
+      cacheCakeClip(clip);
+      return;
+    }
     if (stageVideo.dataset.clip === clip || standbyVideo.dataset.clip === clip) return;
     standbyVideo.preload = "auto";
     standbyVideo.dataset.clip = clip;
     standbyVideo.src = mediaUrl(clip);
   }
 
-  function chooseVideo(clip, reload) {
+  function chooseVideo(clip, reload, bufferedSource) {
     if (standbyVideo && (standbyVideo.dataset.clip === clip || stageVideo === displayedVideo)) {
       stageVideo.removeAttribute("id");
       [stageVideo, standbyVideo] = [standbyVideo, stageVideo];
@@ -180,10 +201,10 @@
       if (standbyVideo !== displayedVideo) standbyVideo.hidden = true;
     }
     const video = stageVideo;
-    if (video.dataset.clip !== clip || video.error || reload) {
+    if (video.dataset.clip !== clip || video.error || reload || (bufferedSource && video.src !== bufferedSource)) {
       video.dataset.clip = clip;
       video.preload = "auto";
-      video.src = mediaUrl(clip);
+      video.src = bufferedSource || mediaUrl(clip);
     } else if (video.currentTime > 0) {
       video.currentTime = 0;
     }
@@ -195,7 +216,9 @@
   } = {}) {
     if (!stageVideo) return;
     stopMedia(true);
-    const video = chooseVideo(clipFile(options.clip ?? name, quality), reload);
+    const clip = clipFile(options.clip ?? name, quality);
+    const cakeClip = name === "finale" ? cacheCakeClip(clip) : null;
+    const video = chooseVideo(clip, reload, cakeClip?.url);
     let startupTimer;
     let hintTimer;
     let frameId;
@@ -205,6 +228,17 @@
     const hasVideoFrames = typeof video.requestVideoFrameCallback === "function";
     const request = { dispose, retry, showStill, collect };
     activeMedia = request;
+
+    cakeClip?.ready.then(() => {
+      if (!shown || startupTimer !== undefined) useBufferedCake();
+    });
+
+    // A complete local copy also works when a connection stalls on byte-range requests.
+    function useBufferedCake() {
+      if (activeMedia !== request || !cakeClip?.url || video.src === cakeClip.url) return false;
+      playMedia(name, options, { quality, startAt: video.currentTime });
+      return true;
+    }
 
     function retry() {
       playMedia(name, options, { reload: true, quality, startAt: video.currentTime, collecting });
@@ -275,13 +309,14 @@
 
     function waiting() {
       if (activeMedia !== request || startupTimer !== undefined || (held && !collecting)) return;
+      if (useBufferedCake()) return;
       hintTimer = window.setTimeout(() => {
         if (activeMedia === request) stage.dataset.media = "pending";
       }, 320);
       startupTimer = window.setTimeout(() => {
         startupTimer = undefined;
         if (!tryLowerQuality()) offerRetry("动画缓冲时间较长");
-      }, quality === "lite" ? 7500 : 3900);
+      }, quality === "lite" ? 7500 : (cakeClip ? 6500 : 3900));
     }
 
     function progress() {
@@ -498,6 +533,7 @@
       const collect = panels.get(name).querySelector("[data-return]");
       if (collect) collect.disabled = false;
       const pauseAt = collectAt[name];
+      if (name === "keeper") prepare("finale");
       playMedia(name, {
         next: nextCard() || "finale",
         collectAt: pauseAt,
